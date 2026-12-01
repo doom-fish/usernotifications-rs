@@ -38,7 +38,7 @@ name = "usernotifications"
 crate-type = ["lib"]
 
 [dependencies]
-doom-fish-utils = { path = "../doom-fish-utils", version = ">=0.4.1, <0.5" }
+doom-fish-utils = { path = "../doom-fish-utils", version = "0.5.0" }
 
 [dev-dependencies]
 pollster = "0.3"
