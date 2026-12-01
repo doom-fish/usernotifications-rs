@@ -1,11 +1,11 @@
 [package]
 name = "usernotifications-rs"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 homepage = "https://github.com/doom-fish/usernotifications-rs"
 repository = "https://github.com/doom-fish/usernotifications-rs"
-description = "Safe Rust bindings for Apple's UserNotifications and UserNotificationsUI frameworks on macOS"
+description = "Safe Rust bindings for Apple's UserNotifications framework on macOS"
 authors = ["Per Johansson <per@doom.fish>"]
 keywords = ["usernotifications", "notifications", "macos", "apple"]
 categories = ["api-bindings", "os::macos-apis"]
@@ -55,6 +55,9 @@ rustdoc-args = ["--cfg", "docsrs"]
 
 [badges]
 maintenance = { status = "actively-developed" }
+
+[workspace]
+members = ["usernotificationsui"]
 
 [[example]]
 name = "01_smoke"

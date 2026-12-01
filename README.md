@@ -1,15 +1,17 @@
 # usernotifications
 
-Safe, idiomatic Rust bindings for Apple's [UserNotifications](https://developer.apple.com/documentation/usernotifications) and `UserNotificationsUI` frameworks on macOS.
+Safe, idiomatic Rust bindings for Apple's [UserNotifications](https://developer.apple.com/documentation/usernotifications) framework on macOS.
+
+The content extension API of `UserNotificationsUI` is in the `usernotificationsui-rs` crate in the [`usernotificationsui`](usernotificationsui) folder. This crate does not link `UserNotificationsUI`. That framework adds methods to `NSViewController` in each process that loads it, and an app extension then cannot create its principal view controller.
 
 ## Highlights
 
-- 11 logical coverage areas with one Rust module and one Swift bridge file per area.
+- 10 logical coverage areas with one Rust module and one Swift bridge file per area.
 - Expanded `UNUserNotificationCenter` coverage for settings, categories, delivered/pending notifications, delegate callbacks, `supportsContentExtensions`, and `setBadgeCount`.
 - Rich model coverage for requests, content, triggers, categories, actions, attachments, responses, and settings.
 - Added macOS 15 content-provider specialization via `NotificationContentProviding`, `NotificationContent::updating_from`, and `NotificationAttributedMessageContext`.
-- Rust-friendly simulator/context wrappers for `UNNotificationServiceExtension` and `UNNotificationContentExtension`.
-- 13 examples plus integration tests spanning every logical area.
+- A Rust-friendly simulator wrapper for `UNNotificationServiceExtension`.
+- 12 examples plus integration tests spanning every logical area.
 - A checked-in [COVERAGE.md](COVERAGE.md) matrix documenting implemented, simulated, and macOS-unavailable SDK surface.
 
 ## Requirements
@@ -37,7 +39,7 @@ after you set it.
 
 ```toml
 [dependencies]
-usernotifications-rs = "0.5"
+usernotifications-rs = "0.6"
 ```
 
 ```rust,no_run
@@ -71,7 +73,6 @@ It does not require the `libc` crate.
 | `08_response_constants` | `UNNotificationResponse` constants |
 | `09_settings_from_center` | `UNNotificationSettings` via center |
 | `10_service_extension_simulator` | `UNNotificationServiceExtension` simulator |
-| `11_content_extension_simulator` | `UNNotificationContentExtension` simulator/context |
 
 Run any example with:
 

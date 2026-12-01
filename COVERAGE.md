@@ -33,7 +33,7 @@ Scope: the table has not been regenerated since v0.2.1. Rows are header areas, n
 | Settings | `UNNotificationSettings`, authorization/status enums, preview style, alert style | ✅ | Exposed as `NotificationSettings`, `AuthorizationOptions`, `AuthorizationStatus`, `NotificationSetting`, `AlertStyle`, and `ShowPreviewsSetting`. |
 | Error constants | `UNErrorDomain`, `UNErrorCode` | ✅ | Exposed as `USER_NOTIFICATIONS_ERROR_DOMAIN` and `UserNotificationsFrameworkErrorCode`. Bridge/runtime failures still surface as `UserNotificationsError`. |
 | Service extension | `UNNotificationServiceExtension` | 🧪 | Exposed as `NotificationServiceExtensionSimulator` plus callback/handler traits. |
-| Content extension | `UNNotificationContentExtension`, response options, play/pause metadata, extension context notification actions | 🧪 | Exposed as `NotificationContentExtensionSimulator`, `NotificationContentExtensionContext`, and related enums/structs. |
+| Content extension | `UNNotificationContentExtension`, response options, play/pause metadata, extension context notification actions | 🧪 | Moved to `usernotificationsui-rs` in the `usernotificationsui` folder, so that this crate does not link `UserNotificationsUI`. |
 
 ## Explicit macOS skips
 
@@ -47,6 +47,6 @@ Scope: the table has not been regenerated since v0.2.1. Rows are header areas, n
 
 ## Verification assets
 
-- Examples: `examples/01_smoke.rs` through `examples/11_content_extension_simulator.rs`
+- Examples: `examples/01_smoke.rs` through `examples/10_service_extension_simulator.rs`, and `usernotificationsui/examples/content_extension_simulator.rs`
 - Integration tests: `tests/*_tests.rs`
 - Validation commands used for v0.2.1: `cargo test --quiet`, `cargo clippy --all-targets -- -D warnings`, and running every example under `examples/`

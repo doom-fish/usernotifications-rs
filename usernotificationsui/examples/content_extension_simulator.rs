@@ -2,6 +2,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
 use usernotifications::prelude::*;
+use usernotificationsui::{
+    NotificationContentExtensionCallbacks, NotificationContentExtensionContext,
+    NotificationContentExtensionMediaPlayPauseButtonType, NotificationContentExtensionRect,
+    NotificationContentExtensionResponseOption, NotificationContentExtensionSimulator,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let seen = Arc::new(Mutex::new(Vec::new()));
@@ -55,7 +60,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     simulator.media_pause();
     println!("actions = {}", context.notification_actions()?.len());
     println!("response_option = {option:?}");
-    println!("events = {:?}", seen.lock().expect("event log lock should not be poisoned"));
+    println!(
+        "events = {:?}",
+        seen.lock().expect("event log lock should not be poisoned")
+    );
     println!("✅ UNNotificationContentExtension simulator OK");
     Ok(())
 }

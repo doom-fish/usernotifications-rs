@@ -7,7 +7,6 @@ pub mod attachment;
 pub mod category;
 pub mod center;
 pub mod content;
-pub mod content_extension;
 pub mod core;
 pub mod request;
 pub mod response;

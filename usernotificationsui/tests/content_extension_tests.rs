@@ -2,6 +2,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, UNIX_EPOCH};
 
 use usernotifications::prelude::*;
+use usernotificationsui::{
+    NotificationContentExtensionCallbacks, NotificationContentExtensionContext,
+    NotificationContentExtensionMediaPlayPauseButtonType, NotificationContentExtensionRect,
+    NotificationContentExtensionResponseOption, NotificationContentExtensionSimulator,
+};
 
 #[test]
 fn content_extension_simulator_tracks_callbacks_and_context() {
@@ -65,10 +70,19 @@ fn content_extension_simulator_tracks_callbacks_and_context() {
         simulator.media_play_pause_button_type(),
         NotificationContentExtensionMediaPlayPauseButtonType::Overlay
     );
-    assert_eq!(context.notification_actions().expect("actions should load").len(), 1);
+    assert_eq!(
+        context
+            .notification_actions()
+            .expect("actions should load")
+            .len(),
+        1
+    );
     assert_eq!(option, NotificationContentExtensionResponseOption::Dismiss);
     assert_eq!(
-        events.lock().expect("event log lock should not be poisoned").len(),
+        events
+            .lock()
+            .expect("event log lock should not be poisoned")
+            .len(),
         2
     );
 }

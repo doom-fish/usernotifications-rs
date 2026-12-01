@@ -1,5 +1,5 @@
-use crate::ffi::abi::UNBufferRaw;
 use core::ffi::{c_char, c_void};
+use usernotifications::ffi::abi::UNBufferRaw;
 
 pub type ContentExtensionNotificationCallback =
     unsafe extern "C" fn(*mut c_void, *const UNBufferRaw);

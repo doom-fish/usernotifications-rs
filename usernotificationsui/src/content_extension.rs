@@ -2,12 +2,14 @@ use core::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Mutex;
 
-use crate::action::{NotificationAction, NotificationActionPayload};
-use crate::binary::decode_binary;
-use crate::error::{from_swift, UserNotificationsError};
+use usernotifications::bridge;
+use usernotifications::ffi::abi::UNBufferRaw;
+use usernotifications::ffi::{core::un_object_release, status};
+use usernotifications::{
+    Notification, NotificationAction, NotificationResponse, UserNotificationsError,
+};
+
 use crate::ffi;
-use crate::notification::{encode_notification_binary, Notification, NotificationPayload};
-use crate::response::{encode_response_binary, NotificationResponse, NotificationResponsePayload};
 
 mod private {
     pub trait Sealed {}
@@ -250,7 +252,7 @@ pub struct NotificationContentExtensionSimulator {
 
 extern "C" fn content_notification_trampoline(
     user_info: *mut c_void,
-    notification: *const crate::ffi::abi::UNBufferRaw,
+    notification: *const UNBufferRaw,
 ) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if user_info.is_null() || notification.is_null() {
@@ -258,20 +260,19 @@ extern "C" fn content_notification_trampoline(
         }
 
         let state = unsafe { &*(user_info as *const CallbackState) };
-        let Ok(payload) = (unsafe { crate::binary::read::<NotificationPayload>(notification) })
-        else {
+        let Ok(notification) = (unsafe { bridge::notification(notification) }) else {
             return;
         };
 
         if let Ok(mut handler) = state.handler.lock() {
-            handler.did_receive_notification(payload.into());
+            handler.did_receive_notification(notification);
         }
     }));
 }
 
 extern "C" fn content_response_trampoline(
     user_info: *mut c_void,
-    response: *const crate::ffi::abi::UNBufferRaw,
+    response: *const UNBufferRaw,
 ) -> u64 {
     catch_unwind(AssertUnwindSafe(|| {
         if user_info.is_null() || response.is_null() {
@@ -279,8 +280,7 @@ extern "C" fn content_response_trampoline(
         }
 
         let state = unsafe { &*(user_info as *const CallbackState) };
-        let Ok(payload) = (unsafe { crate::binary::read::<NotificationResponsePayload>(response) })
-        else {
+        let Ok(response) = (unsafe { bridge::response(response) }) else {
             return NotificationContentExtensionResponseOption::DismissAndForwardAction as u64;
         };
 
@@ -288,7 +288,7 @@ extern "C" fn content_response_trampoline(
             return NotificationContentExtensionResponseOption::DismissAndForwardAction as u64;
         };
 
-        handler.did_receive_notification_response(payload.into()) as u64
+        handler.did_receive_notification_response(response) as u64
     }))
     .unwrap_or(NotificationContentExtensionResponseOption::DismissAndForwardAction as u64)
 }
@@ -323,9 +323,8 @@ impl NotificationContentExtensionContext {
     /// Creates a notification content extension context.
     pub fn new() -> Result<Self, UserNotificationsError> {
         let mut raw = core::ptr::null_mut();
-        let status =
-            unsafe { ffi::content_extension::un_content_extension_context_create(&raw mut raw) };
-        if status == ffi::status::OK {
+        let status = unsafe { ffi::un_content_extension_context_create(&raw mut raw) };
+        if status == status::OK {
             Ok(Self { raw })
         } else {
             Err(UserNotificationsError::FrameworkError(
@@ -339,23 +338,19 @@ impl NotificationContentExtensionContext {
         &self,
         actions: &[NotificationAction],
     ) -> Result<(), UserNotificationsError> {
-        let payloads = actions
-            .iter()
-            .map(NotificationActionPayload::from)
-            .collect::<Vec<_>>();
-        let actions = crate::binary::Input::new(&payloads);
+        let actions = bridge::actions_binary(actions);
         let mut error = core::ptr::null_mut();
         let status = unsafe {
-            ffi::content_extension::un_content_extension_context_set_notification_actions(
+            ffi::un_content_extension_context_set_notification_actions(
                 self.raw,
                 actions.as_ptr(),
                 &raw mut error,
             )
         };
-        if status == ffi::status::OK {
+        if status == status::OK {
             Ok(())
         } else {
-            Err(from_swift(status, error))
+            Err(bridge::error(status, error))
         }
     }
 
@@ -363,49 +358,48 @@ impl NotificationContentExtensionContext {
     pub fn notification_actions(&self) -> Result<Vec<NotificationAction>, UserNotificationsError> {
         let mut error = core::ptr::null_mut();
         let payload = unsafe {
-            ffi::content_extension::un_content_extension_context_get_notification_actions_binary(
+            ffi::un_content_extension_context_get_notification_actions_binary(
                 self.raw,
                 &raw mut error,
             )
         };
         if payload.is_null() {
-            Err(from_swift(ffi::status::FRAMEWORK_ERROR, error))
+            Err(bridge::error(status::FRAMEWORK_ERROR, error))
         } else {
-            decode_binary::<Vec<NotificationActionPayload>>(payload)
-                .map(|actions| actions.into_iter().map(Into::into).collect())
+            bridge::actions(payload)
         }
     }
 
     /// Performs the default action for the current notification.
     pub fn perform_default_action(&self) {
         unsafe {
-            ffi::content_extension::un_content_extension_context_perform_default_action(self.raw);
+            ffi::un_content_extension_context_perform_default_action(self.raw);
         };
     }
 
     /// Dismisses the notification content extension interface.
     pub fn dismiss_notification_content_extension(&self) {
-        unsafe { ffi::content_extension::un_content_extension_context_dismiss(self.raw) };
+        unsafe { ffi::un_content_extension_context_dismiss(self.raw) };
     }
 
     /// Notifies the host that media playback started.
     pub fn media_playing_started(&self) {
         unsafe {
-            ffi::content_extension::un_content_extension_context_media_playing_started(self.raw);
+            ffi::un_content_extension_context_media_playing_started(self.raw);
         };
     }
 
     /// Notifies the host that media playback paused.
     pub fn media_playing_paused(&self) {
         unsafe {
-            ffi::content_extension::un_content_extension_context_media_playing_paused(self.raw);
+            ffi::un_content_extension_context_media_playing_paused(self.raw);
         };
     }
 }
 
 impl Drop for NotificationContentExtensionContext {
     fn drop(&mut self) {
-        unsafe { ffi::core::un_object_release(self.raw) };
+        unsafe { un_object_release(self.raw) };
     }
 }
 
@@ -431,35 +425,23 @@ impl NotificationContentExtensionSimulator {
         let mut raw = core::ptr::null_mut();
         let mut error = core::ptr::null_mut();
         let status = unsafe {
-            ffi::content_extension::un_content_extension_simulator_create(
-                Some(
-                    content_notification_trampoline
-                        as ffi::content_extension::ContentExtensionNotificationCallback,
-                ),
-                Some(
-                    content_response_trampoline
-                        as ffi::content_extension::ContentExtensionResponseCallback,
-                ),
-                Some(
-                    content_media_play_trampoline
-                        as ffi::content_extension::ContentExtensionSimpleCallback,
-                ),
-                Some(
-                    content_media_pause_trampoline
-                        as ffi::content_extension::ContentExtensionSimpleCallback,
-                ),
+            ffi::un_content_extension_simulator_create(
+                Some(content_notification_trampoline as ffi::ContentExtensionNotificationCallback),
+                Some(content_response_trampoline as ffi::ContentExtensionResponseCallback),
+                Some(content_media_play_trampoline as ffi::ContentExtensionSimpleCallback),
+                Some(content_media_pause_trampoline as ffi::ContentExtensionSimpleCallback),
                 user_info,
                 &raw mut raw,
                 &raw mut error,
             )
         };
-        if status == ffi::status::OK {
+        if status == status::OK {
             Ok(Self {
                 raw,
                 _callback_state: callback_state,
             })
         } else {
-            Err(from_swift(status, error))
+            Err(bridge::error(status, error))
         }
     }
 
@@ -469,7 +451,7 @@ impl NotificationContentExtensionSimulator {
         button_type: NotificationContentExtensionMediaPlayPauseButtonType,
     ) {
         unsafe {
-            ffi::content_extension::un_content_extension_simulator_set_media_play_pause_button_type(
+            ffi::un_content_extension_simulator_set_media_play_pause_button_type(
                 self.raw,
                 button_type as u64,
             );
@@ -482,16 +464,14 @@ impl NotificationContentExtensionSimulator {
         &self,
     ) -> NotificationContentExtensionMediaPlayPauseButtonType {
         NotificationContentExtensionMediaPlayPauseButtonType::from_raw(unsafe {
-            ffi::content_extension::un_content_extension_simulator_get_media_play_pause_button_type(
-                self.raw,
-            )
+            ffi::un_content_extension_simulator_get_media_play_pause_button_type(self.raw)
         })
     }
 
     /// Sets the simulated media play/pause button frame.
     pub fn set_media_play_pause_button_frame(&self, frame: NotificationContentExtensionRect) {
         unsafe {
-            ffi::content_extension::un_content_extension_simulator_set_media_play_pause_button_frame(
+            ffi::un_content_extension_simulator_set_media_play_pause_button_frame(
                 self.raw,
                 frame.x,
                 frame.y,
@@ -509,7 +489,7 @@ impl NotificationContentExtensionSimulator {
         let mut width = 0.0;
         let mut height = 0.0;
         unsafe {
-            ffi::content_extension::un_content_extension_simulator_get_media_play_pause_button_frame(
+            ffi::un_content_extension_simulator_get_media_play_pause_button_frame(
                 self.raw,
                 &raw mut x,
                 &raw mut y,
@@ -526,7 +506,7 @@ impl NotificationContentExtensionSimulator {
         tint_color: NotificationContentExtensionTintColor,
     ) {
         unsafe {
-            ffi::content_extension::un_content_extension_simulator_set_media_play_pause_button_tint_color(
+            ffi::un_content_extension_simulator_set_media_play_pause_button_tint_color(
                 self.raw,
                 tint_color.red,
                 tint_color.green,
@@ -546,7 +526,7 @@ impl NotificationContentExtensionSimulator {
         let mut blue = 0.0;
         let mut alpha = 0.0;
         let present = unsafe {
-            ffi::content_extension::un_content_extension_simulator_get_media_play_pause_button_tint_color(
+            ffi::un_content_extension_simulator_get_media_play_pause_button_tint_color(
                 self.raw,
                 &raw mut red,
                 &raw mut green,
@@ -562,19 +542,19 @@ impl NotificationContentExtensionSimulator {
         &self,
         notification: &Notification,
     ) -> Result<(), UserNotificationsError> {
-        let notification = encode_notification_binary(notification);
+        let notification = bridge::notification_binary(notification);
         let mut error = core::ptr::null_mut();
         let status = unsafe {
-            ffi::content_extension::un_content_extension_simulator_receive_notification_binary(
+            ffi::un_content_extension_simulator_receive_notification_binary(
                 self.raw,
                 notification.as_ptr(),
                 &raw mut error,
             )
         };
-        if status == ffi::status::OK {
+        if status == status::OK {
             Ok(())
         } else {
-            Err(from_swift(status, error))
+            Err(bridge::error(status, error))
         }
     }
 
@@ -583,37 +563,37 @@ impl NotificationContentExtensionSimulator {
         &self,
         response: &NotificationResponse,
     ) -> Result<NotificationContentExtensionResponseOption, UserNotificationsError> {
-        let response = encode_response_binary(response);
+        let response = bridge::response_binary(response);
         let mut error = core::ptr::null_mut();
         let mut option = 0;
         let status = unsafe {
-            ffi::content_extension::un_content_extension_simulator_receive_response_binary(
+            ffi::un_content_extension_simulator_receive_response_binary(
                 self.raw,
                 response.as_ptr(),
                 &raw mut option,
                 &raw mut error,
             )
         };
-        if status == ffi::status::OK {
+        if status == status::OK {
             Ok(NotificationContentExtensionResponseOption::from_raw(option))
         } else {
-            Err(from_swift(status, error))
+            Err(bridge::error(status, error))
         }
     }
 
     /// Invokes the simulated media-play callback.
     pub fn media_play(&self) {
-        unsafe { ffi::content_extension::un_content_extension_simulator_media_play(self.raw) };
+        unsafe { ffi::un_content_extension_simulator_media_play(self.raw) };
     }
 
     /// Invokes the simulated media-pause callback.
     pub fn media_pause(&self) {
-        unsafe { ffi::content_extension::un_content_extension_simulator_media_pause(self.raw) };
+        unsafe { ffi::un_content_extension_simulator_media_pause(self.raw) };
     }
 }
 
 impl Drop for NotificationContentExtensionSimulator {
     fn drop(&mut self) {
-        unsafe { ffi::core::un_object_release(self.raw) };
+        unsafe { un_object_release(self.raw) };
     }
 }

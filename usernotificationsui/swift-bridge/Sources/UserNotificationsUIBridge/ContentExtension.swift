@@ -1,8 +1,28 @@
-import UserNotificationsABI
+import UserNotificationsUIABI
 import AppKit
 import Foundation
 import UserNotifications
 import UserNotificationsUI
+
+private let UNR_OK: Int32 = 0
+private let UNR_INVALID_ARGUMENT: Int32 = -1
+
+private func un_retain<T: AnyObject>(_ object: T) -> UnsafeMutableRawPointer {
+    Unmanaged.passRetained(object).toOpaque()
+}
+
+private func un_borrow<T: AnyObject>(_ ptr: UnsafeMutableRawPointer) -> T {
+    Unmanaged<T>.fromOpaque(ptr).takeUnretainedValue()
+}
+
+private func un_write_error(_ errorOut: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?, _ message: String) {
+    errorOut?.pointee = message.withCString { strdup($0) }
+}
+
+private func un_release_binary(_ buffer: UnsafeMutablePointer<UNBufferRaw>?) {
+    guard let buffer else { return }
+    buffer.pointee.release?(buffer)
+}
 
 public typealias UNContentExtensionNotificationCallback =
     @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<UNBufferRaw>?) -> Void
@@ -44,14 +64,12 @@ public func un_content_extension_context_set_notification_actions(
         return UNR_INVALID_ARGUMENT
     }
 
-    do {
-        let payloads = try un_decode_binary(actionsBinary, as: [UNNotificationActionPayload].self)
-        box.notificationActions = payloads.map(un_make_action)
-        return UNR_OK
-    } catch {
-        un_write_error(errorOut, error: error)
+    guard let actions = un_actions_decode(actionsBinary, errorOut) else {
         return UNR_INVALID_ARGUMENT
     }
+    let array = Unmanaged<NSArray>.fromOpaque(actions).takeRetainedValue()
+    box.notificationActions = array.compactMap { $0 as? UNNotificationAction }
+    return UNR_OK
 }
 
 @_cdecl("un_content_extension_context_get_notification_actions_binary")
@@ -64,7 +82,7 @@ public func un_content_extension_context_get_notification_actions_binary(
         return nil
     }
 
-    return un_encode_binary(box.notificationActions.map { un_action_payload($0) })
+    return un_actions_encode(Unmanaged.passUnretained(box.notificationActions as NSArray).toOpaque())
 }
 
 @_cdecl("un_content_extension_context_perform_default_action")
@@ -118,31 +136,28 @@ private final class UNRustNotificationContentExtensionHost: NSObject, UNNotifica
         super.init()
     }
 
-    func notify(_ payload: UNNotificationPayload) {
-        guard let notificationCallback else { return }
-        let buffer = un_encode_binary(payload)
+    func notify(_ buffer: UnsafeMutablePointer<UNBufferRaw>) {
         defer { un_release_binary(buffer) }
-        notificationCallback(userInfo, buffer)
+        notificationCallback?(userInfo, buffer)
     }
 
-    func respond(_ payload: UNNotificationResponsePayload) -> UInt64 {
+    func respond(_ buffer: UnsafeMutablePointer<UNBufferRaw>) -> UInt64 {
+        defer { un_release_binary(buffer) }
         guard let responseCallback else {
             return UInt64(UNNotificationContentExtensionResponseOption.dismissAndForwardAction.rawValue)
         }
-        let buffer = un_encode_binary(payload)
-        defer { un_release_binary(buffer) }
         return responseCallback(userInfo, buffer)
     }
 
     func didReceive(_ notification: UNNotification) {
-        notify(un_notification_payload(notification))
+        notify(un_notification_encode(Unmanaged.passUnretained(notification).toOpaque()))
     }
 
     func didReceive(
         _ response: UNNotificationResponse,
         completionHandler completion: @escaping (UNNotificationContentExtensionResponseOption) -> Void
     ) {
-        let optionRaw = respond(un_response_payload(response))
+        let optionRaw = respond(un_response_encode(Unmanaged.passUnretained(response).toOpaque()))
         completion(UNNotificationContentExtensionResponseOption(rawValue: UInt(optionRaw)) ?? .dismissAndForwardAction)
     }
 
@@ -293,14 +308,11 @@ public func un_content_extension_simulator_receive_notification_binary(
         return UNR_INVALID_ARGUMENT
     }
 
-    do {
-        let payload = try un_decode_binary(notificationBinary, as: UNNotificationPayload.self)
-        host.notify(payload)
-        return UNR_OK
-    } catch {
-        un_write_error(errorOut, error: error)
+    guard let buffer = un_notification_binary_copy(notificationBinary, errorOut) else {
         return UNR_INVALID_ARGUMENT
     }
+    host.notify(buffer)
+    return UNR_OK
 }
 
 @_cdecl("un_content_extension_simulator_receive_response_binary")
@@ -315,14 +327,11 @@ public func un_content_extension_simulator_receive_response_binary(
         return UNR_INVALID_ARGUMENT
     }
 
-    do {
-        let payload = try un_decode_binary(responseBinary, as: UNNotificationResponsePayload.self)
-        outOption.pointee = host.respond(payload)
-        return UNR_OK
-    } catch {
-        un_write_error(errorOut, error: error)
+    guard let buffer = un_response_binary_copy(responseBinary, errorOut) else {
         return UNR_INVALID_ARGUMENT
     }
+    outOption.pointee = host.respond(buffer)
+    return UNR_OK
 }
 
 @_cdecl("un_content_extension_simulator_media_play")

@@ -1,0 +1,49 @@
+[package]
+name = "usernotificationsui-rs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+homepage = "https://github.com/doom-fish/usernotifications-rs"
+repository = "https://github.com/doom-fish/usernotifications-rs"
+description = "Safe Rust bindings for Apple's UserNotificationsUI framework on macOS"
+authors = ["Per Johansson <per@doom.fish>"]
+keywords = ["usernotifications", "notifications", "macos", "apple"]
+categories = ["api-bindings", "os::macos-apis"]
+rust-version = "1.82"
+readme = "README.md"
+build = "build.rs"
+include = [
+    "src/**/*",
+    "swift-bridge/Package.swift",
+    "swift-bridge/Sources/**/*",
+    "examples/**/*",
+    "build.rs",
+    "Cargo.toml",
+    "README.md",
+    "LICENSE-*",
+    "CHANGELOG.md",
+]
+
+[lints.rust]
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+
+[lib]
+name = "usernotificationsui"
+crate-type = ["lib"]
+
+[dependencies]
+usernotifications-rs = { path = "..", version = "0.6.0" }
+
+[package.metadata.docs.rs]
+default-target = "aarch64-apple-darwin"
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+
+[badges]
+maintenance = { status = "actively-developed" }
+
+[[example]]
+name = "content_extension_simulator"

@@ -21,14 +21,14 @@ pub mod action;
 /// Wrappers for `UNNotificationAttachment` and attachment option keys.
 pub mod attachment;
 mod binary;
+#[doc(hidden)]
+pub mod bridge;
 /// Wrappers for `UNNotificationCategory` and related option types.
 pub mod category;
 /// Wrappers for `UNUserNotificationCenter` and delegate integration.
 pub mod center;
 /// Wrappers for `UNNotificationContent`, `UNMutableNotificationContent`, and content-provider helpers.
 pub mod content;
-/// Helpers for the `UNNotificationContentExtension` protocol and extension context APIs.
-pub mod content_extension;
 /// Error types and constants for the `UserNotifications` framework.
 pub mod error;
 /// Low-level FFI bindings that back the safe `UserNotifications` wrappers.
@@ -70,12 +70,6 @@ pub use content::{
     NotificationContentProviding, NotificationInterruptionLevel, NotificationMessagePerson,
     NotificationMessagePersonHandleType, NotificationMessageType, NotificationSound,
 };
-pub use content_extension::{
-    NotificationContentExtensionCallbacks, NotificationContentExtensionContext,
-    NotificationContentExtensionHandler, NotificationContentExtensionMediaPlayPauseButtonType,
-    NotificationContentExtensionRect, NotificationContentExtensionResponseOption,
-    NotificationContentExtensionSimulator, NotificationContentExtensionTintColor,
-};
 pub use error::{
     UserNotificationsError, UserNotificationsFrameworkErrorCode, USER_NOTIFICATIONS_ERROR_DOMAIN,
 };
@@ -113,12 +107,6 @@ pub mod prelude {
         LocalizedNotificationString, NotificationAttributedMessageContext, NotificationContent,
         NotificationContentProviding, NotificationInterruptionLevel, NotificationMessagePerson,
         NotificationMessagePersonHandleType, NotificationMessageType, NotificationSound,
-    };
-    pub use crate::content_extension::{
-        NotificationContentExtensionCallbacks, NotificationContentExtensionContext,
-        NotificationContentExtensionHandler, NotificationContentExtensionMediaPlayPauseButtonType,
-        NotificationContentExtensionRect, NotificationContentExtensionResponseOption,
-        NotificationContentExtensionSimulator, NotificationContentExtensionTintColor,
     };
     pub use crate::error::{
         UserNotificationsError, UserNotificationsFrameworkErrorCode,

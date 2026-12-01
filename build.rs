@@ -13,7 +13,6 @@ fn main() {
     }
 
     println!("cargo:rustc-link-lib=framework=UserNotifications");
-    println!("cargo:rustc-link-lib=framework=UserNotificationsUI");
     println!("cargo:rustc-link-lib=framework=Foundation");
     println!("cargo:rustc-link-lib=framework=Intents");
     println!("cargo:rustc-link-lib=framework=AppKit");
