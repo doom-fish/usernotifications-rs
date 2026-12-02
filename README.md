@@ -19,6 +19,20 @@ Safe, idiomatic Rust bindings for Apple's [UserNotifications](https://developer.
 - Some APIs are availability-gated by Apple (badge count / filter criteria on macOS 13+, content-provider specialization on macOS 15+).
 - For authorization and local-notification delivery in GUI apps, the app must run with the appropriate notification entitlements and user consent
 
+Build an `x86_64` macOS binary with a deployment target of macOS 12.0 or later. Rust builds
+`x86_64` macOS binaries for macOS 10.12 by default. With that target, the binary loads the Swift runtime
+through `@rpath` and stops at launch with an error such as
+`Library not loaded: @rpath/libswiftCore.dylib`. Set `MACOSX_DEPLOYMENT_TARGET=12.0` in the
+environment, or set it for the project in `.cargo/config.toml`:
+
+```toml
+[env]
+MACOSX_DEPLOYMENT_TARGET = "12.0"
+```
+
+Cargo does not link the binary again when only this variable changes, so run `cargo clean`
+after you set it.
+
 ## Installation
 
 ```toml
