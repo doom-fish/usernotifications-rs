@@ -69,7 +69,11 @@ impl Input {
 }
 
 unsafe extern "C" fn release_input(pointer: *mut UNBufferRaw) {
-    if let Some(raw) = unsafe { pointer.as_ref() } {
+    if pointer.is_null() || pointer as usize % core::mem::align_of::<UNBufferRaw>() != 0 {
+        return;
+    }
+    let raw = unsafe { &*pointer };
+    if !raw.owner.is_null() && raw.owner as usize % core::mem::align_of::<Input>() == 0 {
         drop(unsafe { Box::from_raw(raw.owner.cast::<Input>()) });
     }
 }
@@ -83,7 +87,7 @@ pub unsafe fn slice<'a, T>(raw: UNSliceRaw) -> Result<&'a [T], UserNotifications
         return Ok(&[]);
     }
     if raw.data.is_null()
-        || raw.len > isize::MAX as usize / core::mem::size_of::<T>()
+        || raw.len > isize::MAX as usize / core::mem::size_of::<T>().max(1)
         || raw.data as usize % core::mem::align_of::<T>() != 0
     {
         return Err(invalid_data());
@@ -92,7 +96,10 @@ pub unsafe fn slice<'a, T>(raw: UNSliceRaw) -> Result<&'a [T], UserNotifications
 }
 
 pub unsafe fn read<T: Record>(pointer: *const UNBufferRaw) -> Result<T, UserNotificationsError> {
-    let raw = unsafe { pointer.as_ref() }.ok_or_else(invalid_data)?;
+    if pointer.is_null() || pointer as usize % core::mem::align_of::<UNBufferRaw>() != 0 {
+        return Err(invalid_data());
+    }
+    let raw = unsafe { &*pointer };
     if raw.data.is_null()
         || raw.size != core::mem::size_of::<T::Raw>()
         || raw.data as usize % core::mem::align_of::<T::Raw>() != 0
@@ -106,7 +113,8 @@ struct Output(*mut UNBufferRaw);
 
 impl Drop for Output {
     fn drop(&mut self) {
-        if let Some(raw) = unsafe { self.0.as_ref() } {
+        if !self.0.is_null() && self.0 as usize % core::mem::align_of::<UNBufferRaw>() == 0 {
+            let raw = unsafe { &*self.0 };
             if let Some(release) = raw.release {
                 unsafe { release(self.0) };
             }
